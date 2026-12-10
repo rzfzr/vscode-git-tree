@@ -20,7 +20,7 @@ Each repo has its own commit row. Click it to write the message:
 
 ## Install
 
-Search for **Git Tree Explorer** in the Extensions view, or run:
+Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=rzfzr.git-tree-explorer), search for **Git Tree Explorer** in the Extensions view, or run:
 
 ```sh
 code --install-extension rzfzr.git-tree-explorer
