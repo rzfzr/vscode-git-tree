@@ -1,5 +1,5 @@
 'use strict';
-// Git Tree: a file tree in its own sidebar tab that merges the Explorer and Source Control.
+// Git Tree Explorer: a file tree in its own sidebar tab that merges the Explorer and Source Control.
 // Every folder of the workspace (and so every repo in it) is browsable like the Explorer: theme file
 // icons, git's colors and letters (the decorations are keyed by uri, so they show here too), files.exclude.
 // On top of that, per row:
@@ -18,11 +18,10 @@
 //   - drag and drop as in the Explorer (see "drag and drop"): files from the computer are copied (uploaded
 //     on Remote-SSH) into the folder under the pointer, which is highlighted and expands when held; rows
 //     move to another folder; rows dropped on the editor open.
-// The view's buttons are not in the title bar but on the first line of the tab, a full-width toolbar:
-// "only changes" (just the changed files and the folders above them), open all changes, expand every folder
-// with changes, collapse all, reveal the active file, refresh. Under it, only when needed, a line with Update
-// (a newer VS Code is offered) and Reload (an extension changed on disk), see "notice line", since this tab
-// is meant to be the only one open. The tab's badge counts the changed files. While the window is unfocused, repos whose files changed get a
+// The view's title bar has: "only changes" (just the changed files and the folders above them), open all
+// changes, expand every folder with changes, collapse all, reveal the active file, refresh, and only when
+// needed Update (a newer VS Code is offered) and Reload (an extension changed on disk), see "notice line".
+// The tab's badge counts the changed files. While the window is unfocused, repos whose files changed get a
 // git status every 5 s (git itself waits for focus), so the tree, Source Control and the decorations
 // stay current while an agent works in the background. A file written on disk by something other than
 // VS Code's own save (Claude Code, MiniMax or any other agent; git checkouts and pulls too) gets a spinning
@@ -418,7 +417,6 @@ const commands = {
   refresh() { rebuildIndex(); excludeCache.clear(); changeEmitter.fire(); },
   onlyChanges() { setOnlyChanges(true); },
   allFiles() { setOnlyChanges(false); },
-  // The tree's own Collapse All lives in the title bar; this one is the toolbar's.
   async collapseAll() {
     await vscode.commands.executeCommand('gitTree.view.focus');
     await vscode.commands.executeCommand('list.collapseAll');
@@ -758,14 +756,14 @@ const dragAndDrop = {
       }
       if (uris.length) await copyInto(dir, uris);
     } catch (err) {
-      vscode.window.showErrorMessage(`Git Tree: ${(err && err.message) || err}`);
+      vscode.window.showErrorMessage(`Git Tree Explorer: ${(err && err.message) || err}`);
     }
   },
 };
 
 // ---------- notice line ----------
-// Under the toolbar, a second line that shows only while something waits for a restart, since this tab is
-// meant to be the only one open (the Extensions view and the gear's update badge stay out of sight):
+// A message above the tree that shows only while something waits for a restart, with matching buttons in
+// the title bar, for people who keep this tab open instead of the Extensions view:
 //   - an editor update: VS Code's update service (product.json's updateUrl and quality, the running commit)
 //     offers a newer version. Checked at start and every 4 h; not where update.mode is "none" or product.json
 //     has no updateUrl (code-server). Its button runs Restart to Update, Install, Download and Check for
@@ -776,8 +774,6 @@ const dragAndDrop = {
 //     extensions.json lists it in another folder at a newer version (the marketplace installed an update
 //     next to it). Checked when extensions change, when the window gets focus and every minute while it has
 //     it. Its button reloads the window.
-// Without the toolbar (no proposed API) the same notice is the view's plain-text message, and its buttons
-// go to the title bar.
 const fs = require('fs');
 const https = require('https');
 const notice = { update: null, stale: [] };
@@ -856,21 +852,7 @@ function checkEditorUpdate(done) {
   req.on('error', () => done(undefined));
 }
 
-const esc = (s) => String(s).replace(/[\\`*_[\]<>&|#]/g, (c) => `&#${c.charCodeAt(0)};`);
 const staleText = () => (notice.stale.length > 2 ? `${notice.stale.length} extensions changed` : notice.stale.join(', '));
-function noticeLine() {
-  const icon = (name) => `<span style="color:var(--vscode-notificationsInfoIcon-foreground);" class="codicon codicon-${name}"></span>`;
-  const btn = (cmd, label, title) =>
-    `[<span style="color:var(--vscode-button-foreground);background-color:var(--vscode-button-background);display:inline-block;border-radius:2px;">&nbsp;${label}&nbsp;</span>](command:gitTree.${cmd} "${title}")`;
-  const parts = [];
-  if (notice.update) {
-    parts.push(`${icon('arrow-circle-up')}&nbsp;VS&nbsp;Code&nbsp;${esc(notice.update)}&nbsp;&nbsp;${btn('updateEditor', 'Update', `Update VS Code from ${vscode.version} to ${notice.update}`)}`);
-  }
-  if (notice.stale.length) {
-    parts.push(`${icon('extensions')}&nbsp;${esc(staleText())}&nbsp;&nbsp;${btn('reloadWindow', 'Reload', `Reload the window to load ${notice.stale.join(', ')}`)}`);
-  }
-  return parts.join('&nbsp;&nbsp;&nbsp;&nbsp;');
-}
 function noticeText() {
   const parts = [];
   if (notice.update) parts.push(`VS Code ${notice.update} is available`);
@@ -883,7 +865,7 @@ function setNotice(changes) {
   if (JSON.stringify(notice) === was) return;
   vscode.commands.executeCommand('setContext', 'gitTree.editorUpdate', !!notice.update);
   vscode.commands.executeCommand('setContext', 'gitTree.reloadNeeded', notice.stale.length > 0);
-  setToolbar();
+  if (view) view.message = noticeText();
 }
 
 commands.updateEditor = async () => {
@@ -892,43 +874,6 @@ commands.updateEditor = async () => {
   }
 };
 commands.reloadWindow = () => vscode.commands.executeCommand('workbench.action.reloadWindow');
-
-// ---------- toolbar ----------
-// The tree's message (shown above it, the first line of the tab) as trusted markdown: one command link per
-// button, a codicon (all 16 px wide) in the icon color, the same gap between every two. Rebuilt when a
-// toggle changes.
-const toolbarButtons = () => [
-  onlyChanges ? ['filter-filled', 'allFiles', 'Show All Files'] : ['filter', 'onlyChanges', 'Show Only Changes'],
-  ['git-compare', 'openAllChanges', 'Open All Changes'],
-  ['expand-all', 'expandChanges', 'Expand All Changes'],
-  ['collapse-all', 'collapseAll', 'Collapse All'],
-  ['target', 'revealActive', 'Reveal Active File'],
-  ['refresh', 'refresh', 'Refresh'],
-];
-function toolbar() {
-  const button = ([icon, cmd, title]) =>
-    `[<span style="color:var(--vscode-icon-foreground);" class="codicon codicon-${icon}"></span>](command:gitTree.${cmd} "${title}")`;
-  const line = noticeLine();
-  const md = new vscode.MarkdownString(toolbarButtons().map(button).join('&nbsp;&nbsp;&nbsp;&nbsp;') + (line ? `  \n${line}` : ''));
-  md.isTrusted = true;
-  md.supportHtml = true;
-  return md;
-}
-// A markdown message is a proposed API (treeViewMarkdownMessage): VS Code allows it only with
-// "enable-proposed-api": ["rzfzr.git-tree"] in ~/.vscode/argv.json (or --enable-proposed-api). Without it,
-// setting the message throws, so the buttons go back to the title bar (gitTree.titleButtons).
-let toolbarOk = true;
-function setToolbar() {
-  if (!view) return;
-  if (toolbarOk) {
-    try { view.message = toolbar(); return; } catch (err) {
-      toolbarOk = false;
-      vscode.commands.executeCommand('setContext', 'gitTree.titleButtons', true);
-      console.warn(`Git Tree: toolbar unavailable, using the title bar (${err && err.message})`);
-    }
-  }
-  view.message = noticeText(); // a plain string is stable API
-}
 
 // ---------- activation ----------
 async function activate(context) {
@@ -963,7 +908,6 @@ async function activate(context) {
     context.workspaceState.update('gitTree.onlyChanges', on);
     vscode.commands.executeCommand('setContext', 'gitTree.onlyChanges', on);
     view.description = on ? 'only changes' : undefined;
-    setToolbar();
     changeEmitter.fire();
   };
 
@@ -974,7 +918,7 @@ async function activate(context) {
       const quiet = WRITES.test(cmd);
       if (quiet) quietOps++;
       try { await fn(...a); } catch (err) {
-        vscode.window.showErrorMessage(`Git Tree: ${(err && (err.stderr || err.message)) || err}`.trim());
+        vscode.window.showErrorMessage(`Git Tree Explorer: ${(err && (err.stderr || err.message)) || err}`.trim());
       } finally {
         if (quiet) { quietOps--; quietUntil = Date.now() + 2000; }
       }

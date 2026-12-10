@@ -1,8 +1,8 @@
-# <img src="media/icon.png" width="32" alt=""> Git Tree
+# <img src="media/icon.png" width="32" alt=""> Git Tree Explorer
 
 The Explorer and Source Control in one VS Code sidebar tab: every repo in your workspace is browsable as a file tree, and you can diff, stage and commit without leaving it.
 
-![Git Tree showing three repos, with the diff of a changed file open](images/overview.png)
+![Git Tree Explorer showing three repos, with the diff of a changed file open](images/overview.png)
 
 Each repo has its own commit row. Click it to write the message:
 
@@ -14,29 +14,23 @@ Each repo has its own commit row. Click it to write the message:
 - **Hover buttons** to open changes, stage, unstage and discard, on files, folders and whole repos.
 - **Repo rows** show the branch, ahead/behind and change count, with a menu for pull, push, fetch, sync, branches, stash and tags.
 - **Commit row** in each repo: write the message (shared with Source Control), generate it with Copilot, commit, amend, push or sync.
-- **Toolbar** at the top of the tab: show only changes, open all changes, expand changes, collapse all, reveal the active file, refresh.
+- **Title bar buttons**: show only changes, open all changes, expand changes, collapse all, reveal the active file, refresh.
 - **Live activity**: files written by something other than VS Code, such as a coding agent, show a spinner. Git status keeps refreshing while the window is unfocused.
 - **Drag and drop** as in the Explorer.
 
 ## Install
 
-The extension is not on the Marketplace yet. It is plain JavaScript with no build step, so clone it straight into your extensions folder and reload VS Code:
+Search for **Git Tree Explorer** in the Extensions view, or run:
 
 ```sh
-git clone https://github.com/rzfzr/vscode-git-tree ~/.vscode/extensions/rzfzr.git-tree
+code --install-extension rzfzr.git-tree-explorer
 ```
 
-For a Remote-SSH host, use `~/.vscode-server/extensions/rzfzr.git-tree` on that host.
+It needs VS Code's built-in Git extension. The commit message generator appears when GitHub Copilot is available.
 
-### Toolbar
+## Network use
 
-The toolbar uses a proposed VS Code API (`treeViewMarkdownMessage`). To enable it, add this to `~/.vscode/argv.json` and restart VS Code:
-
-```json
-"enable-proposed-api": ["rzfzr.git-tree"]
-```
-
-Without it, the same buttons appear in the view's title bar.
+Every 4 hours the extension asks VS Code's own update server whether a newer VS Code is available, to show an Update button. Set `update.mode` to `none` to turn that off. The extension sends no telemetry.
 
 ## Settings
 

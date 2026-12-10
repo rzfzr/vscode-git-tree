@@ -1,16 +1,31 @@
 {
-  "name": "git-tree",
-  "displayName": "Git Tree",
-  "description": "Explorer and Source Control in one tab: every repo browsable as a file tree with git status, hover buttons to diff, stage, unstage and discard, a full-width toolbar as the tab's first line (and under it, when needed, a line with Update for VS Code and Reload for changed extensions), a commit row in each repo (message, AI generation, commit / amend / push / sync) and the repo actions of Source Control.",
+  "name": "git-tree-explorer",
+  "displayName": "Git Tree Explorer",
+  "description": "Explorer and Source Control in one tab: browse every repo as a file tree, diff, stage, discard and commit without switching views.",
   "version": "0.7.0",
   "publisher": "rzfzr",
-  "private": true,
   "license": "MIT",
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/rzfzr/vscode-git-tree.git"
   },
+  "bugs": {
+    "url": "https://github.com/rzfzr/vscode-git-tree/issues"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "explorer",
+    "file tree",
+    "source control",
+    "multi-repo",
+    "commit",
+    "diff"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -21,12 +36,9 @@
     "onStartupFinished"
   ],
   "main": "./extension.js",
-  "enabledApiProposals": [
-    "treeViewMarkdownMessage"
-  ],
   "contributes": {
     "configuration": {
-      "title": "Git Tree",
+      "title": "Git Tree Explorer",
       "properties": {
         "gitTree.openChangesOnClick": {
           "type": "boolean",
@@ -510,47 +522,47 @@
       "view/title": [
         {
           "command": "gitTree.onlyChanges",
-          "when": "view == gitTree.view && gitTree.titleButtons && !gitTree.onlyChanges",
+          "when": "view == gitTree.view && !gitTree.onlyChanges",
           "group": "navigation@1"
         },
         {
           "command": "gitTree.allFiles",
-          "when": "view == gitTree.view && gitTree.titleButtons && gitTree.onlyChanges",
+          "when": "view == gitTree.view && gitTree.onlyChanges",
           "group": "navigation@1"
         },
         {
           "command": "gitTree.openAllChanges",
-          "when": "view == gitTree.view && gitTree.titleButtons",
+          "when": "view == gitTree.view",
           "group": "navigation@2"
         },
         {
           "command": "gitTree.expandChanges",
-          "when": "view == gitTree.view && gitTree.titleButtons",
+          "when": "view == gitTree.view",
           "group": "navigation@3"
         },
         {
           "command": "gitTree.collapseAll",
-          "when": "view == gitTree.view && gitTree.titleButtons",
+          "when": "view == gitTree.view",
           "group": "navigation@4"
         },
         {
           "command": "gitTree.revealActive",
-          "when": "view == gitTree.view && gitTree.titleButtons",
+          "when": "view == gitTree.view",
           "group": "navigation@5"
         },
         {
           "command": "gitTree.refresh",
-          "when": "view == gitTree.view && gitTree.titleButtons",
+          "when": "view == gitTree.view",
           "group": "navigation@6"
         },
         {
           "command": "gitTree.updateEditor",
-          "when": "view == gitTree.view && gitTree.titleButtons && gitTree.editorUpdate",
+          "when": "view == gitTree.view && gitTree.editorUpdate",
           "group": "navigation@0"
         },
         {
           "command": "gitTree.reloadWindow",
-          "when": "view == gitTree.view && gitTree.titleButtons && gitTree.reloadNeeded",
+          "when": "view == gitTree.view && gitTree.reloadNeeded",
           "group": "navigation@0"
         }
       ],
