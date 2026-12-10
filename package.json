@@ -5,7 +5,12 @@
   "version": "0.7.0",
   "publisher": "rzfzr",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rzfzr/vscode-git-tree.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },

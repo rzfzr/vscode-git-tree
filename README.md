@@ -1,6 +1,12 @@
-# Git Tree
+# <img src="media/icon.png" width="32" alt=""> Git Tree
 
 The Explorer and Source Control in one VS Code sidebar tab: every repo in your workspace is browsable as a file tree, and you can diff, stage and commit without leaving it.
+
+![Git Tree showing three repos, with the diff of a changed file open](images/overview.png)
+
+Each repo has its own commit row. Click it to write the message:
+
+![Commit message input for one of the repos](images/commit.png)
 
 ## Features
 
@@ -39,3 +45,7 @@ Without it, the same buttons appear in the view's title bar.
 | `gitTree.openChangesOnClick` | `true` | Clicking a changed file opens its diff against HEAD; off opens the file. |
 | `gitTree.autoReveal` | `true` | Select the active editor's file in the tree. |
 | `gitTree.writingSeconds` | `8` | How long a file written outside VS Code keeps its spinner after the last write. `0` turns it off. |
+
+## License
+
+[MIT](LICENSE)
