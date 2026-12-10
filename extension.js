@@ -14,7 +14,8 @@
 //     commit, hooks and branch protection behave as in Source Control. With nothing to commit the row
 //     becomes Sync Changes (↓/↑) or Publish Branch;
 //   - deleted files still listed (they no longer exist on disk), so they can be diffed or restored;
-//   - clicking a changed file opens its diff against HEAD (gitTree.openChangesOnClick);
+//   - clicking a file opens it; a changed file's last hover button, a D badge next to git's letter, opens
+//     its diff as Source Control does (gitTree.openChangesOnClick makes the click itself open the diff);
 //   - drag and drop as in the Explorer (see "drag and drop"): files from the computer are copied (uploaded
 //     on Remote-SSH) into the folder under the pointer, which is highlighted and expands when held; rows
 //     move to another folder; rows dropped on the editor open.
@@ -373,9 +374,9 @@ const provider = {
     item.tooltip = tip.join('\n');
     item.contextValue = ctx.join(' ');
     if (!n.isDir) {
-      const diff = st && (n.phantom || vscode.workspace.getConfiguration('gitTree').get('openChangesOnClick', true));
+      const diff = st && (n.phantom || vscode.workspace.getConfiguration('gitTree').get('openChangesOnClick', false));
       item.command = diff
-        ? { command: 'gitTree.openChanges', title: 'Open Changes', arguments: [n] }
+        ? { command: 'gitTree.openDiff', title: 'Open Diff', arguments: [n] }
         : { command: 'vscode.open', title: 'Open File', arguments: [n.uri] };
     }
     return item;
@@ -450,6 +451,14 @@ const commands = {
     }
     const resources = items.map((e) => [e.uri, e.head ? git.toGitUri(e.head, 'HEAD') : undefined, e.deleted ? undefined : e.uri]);
     return vscode.commands.executeCommand('vscode.changes', `Changes: ${label(targets)}`, resources);
+  },
+  // The row's D button: the diff Source Control opens on a click (git's own git.openChange, so Index ↔
+  // Working Tree while there are unstaged changes, else HEAD ↔ Index; new files open as they are).
+  async openDiff(n, ns) {
+    for (const t of targetsOf(n, ns)) {
+      const e = !t.isDir && index.files.get(key(t.uri.fsPath));
+      if (e) await vscode.commands.executeCommand('git.openChange', e.uri);
+    }
   },
   openFile(n, ns) { for (const t of targetsOf(n, ns)) if (!t.isDir && !t.phantom) vscode.commands.executeCommand('vscode.open', t.uri, { preview: ns && ns.length > 1 ? false : undefined }); },
   openToSide(n) { if (n) vscode.commands.executeCommand('vscode.open', n.uri, { viewColumn: vscode.ViewColumn.Beside }); },

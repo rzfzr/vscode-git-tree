@@ -42,8 +42,8 @@
       "properties": {
         "gitTree.openChangesOnClick": {
           "type": "boolean",
-          "default": true,
-          "description": "Clicking a changed file opens its diff against HEAD (as in Source Control); off = opens the file. Unchanged files always open the file."
+          "default": false,
+          "description": "Clicking a changed file opens its diff, as in Source Control; off = opens the file, and the D button at the end of the row opens the diff. Unchanged files always open the file; deleted ones always open the diff."
         },
         "gitTree.autoReveal": {
           "type": "boolean",
@@ -136,6 +136,15 @@
         "title": "Open Changes",
         "category": "Git Tree",
         "icon": "$(git-compare)"
+      },
+      {
+        "command": "gitTree.openDiff",
+        "title": "Open Diff (as in Source Control)",
+        "category": "Git Tree",
+        "icon": {
+          "light": "media/diff-light.svg",
+          "dark": "media/diff-dark.svg"
+        }
       },
       {
         "command": "gitTree.openFile",
@@ -360,6 +369,10 @@
       "commandPalette": [
         {
           "command": "gitTree.openChanges",
+          "when": "false"
+        },
+        {
+          "command": "gitTree.openDiff",
           "when": "false"
         },
         {
@@ -618,11 +631,6 @@
           "group": "inline@0"
         },
         {
-          "command": "gitTree.openFile",
-          "when": "view == gitTree.view && viewItem =~ /\\bfile\\b/ && viewItem =~ /\\bchanged\\b/ && viewItem =~ /\\bexists\\b/",
-          "group": "inline@1"
-        },
-        {
           "command": "gitTree.openChanges",
           "when": "view == gitTree.view && viewItem =~ /\\bdir\\b/ && viewItem =~ /\\bchanged\\b/",
           "group": "inline@1"
@@ -656,6 +664,11 @@
           "command": "gitTree.stageAll",
           "when": "view == gitTree.view && viewItem =~ /\\bdir\\b/ && viewItem =~ /\\bhasUnstaged\\b/",
           "group": "inline@4"
+        },
+        {
+          "command": "gitTree.openDiff",
+          "when": "view == gitTree.view && viewItem =~ /\\bfile\\b/ && viewItem =~ /\\bchanged\\b/",
+          "group": "inline@5"
         },
         {
           "command": "gitTree.openToSide",
