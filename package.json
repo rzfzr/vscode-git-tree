@@ -2,7 +2,7 @@
   "name": "git-tree-explorer",
   "displayName": "Git Tree Explorer",
   "description": "Explorer and Source Control in one tab: browse every repo as a file tree, diff, stage, discard and commit without switching views.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "rzfzr",
   "license": "MIT",
   "icon": "media/icon.png",
