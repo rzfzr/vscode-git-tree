@@ -193,15 +193,16 @@ async function flush() {
   await Promise.all(batch.map(async (c) => {
     try { if ((await vscode.workspace.fs.stat(c.uri)).type & vscode.FileType.File) files.push(c); } catch { /* gone again */ }
   }));
-  const byRepoRoot = new Map();
+  const byRepoRoot = new Map(); // root key -> { repo, cs } (the API hands out a new repo object per call)
   const kept = [];
   for (const c of files) {
     const repo = git && git.getRepository(c.uri);
     if (!repo) { kept.push(c); continue; }
-    if (!byRepoRoot.has(repo)) byRepoRoot.set(repo, []);
-    byRepoRoot.get(repo).push(c);
+    const root = key(repo.rootUri.fsPath);
+    if (!byRepoRoot.has(root)) byRepoRoot.set(root, { repo, cs: [] });
+    byRepoRoot.get(root).cs.push(c);
   }
-  for (const [repo, cs] of byRepoRoot) {
+  for (const { repo, cs } of byRepoRoot.values()) {
     let ignored = new Set();
     try { ignored = new Set([...(await repo.checkIgnore(cs.map((c) => c.uri.fsPath)))].map(key)); } catch { /* keep them all */ }
     kept.push(...cs.filter((c) => !ignored.has(key(c.uri.fsPath))));
@@ -960,21 +961,27 @@ async function activate(context) {
   // Control, the decorations and this tree all go stale. Every file event (.git/index and refs included)
   // marks its repo; while the window is unfocused, the marked repos get a status every 5 s through the
   // API, which updates their state for everyone. Focused, git's own (faster) refresh is left alone; only
-  // marks older than 2 s are dropped then, so a change made just before leaving the window still counts.
-  const pending = new Map(); // repo -> time of its last file event
-  const mark = (uri) => { const repo = git.getRepository(uri); if (repo) pending.set(repo, Date.now()); };
+  // marks older than 10 s are dropped then (git can hold its status back over 5 s), so a change made just
+  // before leaving the window still counts. Marks are kept by root path, never by repo object: the API
+  // returns a new object on every call, so two of them for the same repo are never equal.
+  const pending = new Map(); // root key -> time of its last file event
+  const mark = (uri) => {
+    if (/[\\/]\.git([\\/](.*[\\/])?index\.lock|[\\/]fsmonitor--daemon([\\/].*)?)?$/.test(uri.fsPath)) return; // not a change
+    const repo = git.getRepository(uri);
+    if (repo) pending.set(key(repo.rootUri.fsPath), Date.now());
+  };
   let syncing = false;
   const sync = setInterval(async () => {
     if (vscode.window.state.focused) {
-      for (const [repo, t] of pending) if (Date.now() - t > 2000) pending.delete(repo);
+      for (const [k, t] of pending) if (Date.now() - t > 10000) pending.delete(k);
       return;
     }
     if (syncing || !pending.size) return;
     syncing = true;
     try {
-      const repos = [...pending.keys()];
+      const repos = git.repositories.filter((r) => pending.has(key(r.rootUri.fsPath)));
       pending.clear();
-      for (const repo of repos) if (git.repositories.includes(repo)) await repo.status().catch(() => {});
+      for (const repo of repos) await repo.status().catch(() => {});
     } finally { syncing = false; }
   }, 5000);
   context.subscriptions.push({ dispose: () => clearInterval(sync) });
