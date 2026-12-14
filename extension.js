@@ -949,9 +949,29 @@ commands.updateEditor = async () => {
 commands.reloadWindow = () => vscode.commands.executeCommand('workbench.action.reloadWindow');
 
 // ---------- activation ----------
+// The tab has to exist in every window, even one where the tree can't work. Views the user dragged into it
+// (Search, the Source Control graph) are saved by VS Code for all windows together, and a window that starts
+// without the tab puts them back in their default place, in every other window too. Hence, in package.json:
+//   - extensionKind falls back to "ui": on a remote without this extension, the computer's copy runs;
+//   - Restricted Mode is supported, and vscode.git is not an extensionDependency (it is off there, which
+//     would turn this extension off with it).
+// In both cases git is out of reach: the view shows why (viewsWelcome), and the tree starts if git appears
+// (the folder gets trusted).
 async function activate(context) {
-  const gitExt = vscode.extensions.getExtension('vscode.git');
-  if (!gitExt) return;
+  let started = false;
+  const start = async () => {
+    if (started) return;
+    const gitExt = vscode.extensions.getExtension('vscode.git');
+    vscode.commands.executeCommand('setContext', 'gitTree.unavailable', !gitExt);
+    if (!gitExt) return;
+    started = true;
+    await startTree(context, gitExt);
+  };
+  context.subscriptions.push(vscode.extensions.onDidChange(start));
+  await start();
+}
+
+async function startTree(context, gitExt) {
   git = (gitExt.isActive ? gitExt.exports : await gitExt.activate()).getAPI(1);
 
   memory = context.globalState;

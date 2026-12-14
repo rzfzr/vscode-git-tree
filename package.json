@@ -30,8 +30,15 @@
     "vscode": "^1.85.0"
   },
   "extensionKind": [
-    "workspace"
+    "workspace",
+    "ui"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The tree needs the built-in Git extension, which is off in Restricted Mode."
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -67,6 +74,23 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "gitTree.view",
+        "contents": "This folder is in Restricted Mode, where Git is off.\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "gitTree.unavailable && !isWorkspaceTrusted"
+      },
+      {
+        "view": "gitTree.view",
+        "contents": "Git Tree Explorer is not running on this remote. If the window is connected, install the extension there and reload.\n[Open Extension Page](command:extension.open?%5B%22rzfzr.git-tree-explorer%22%5D)",
+        "when": "gitTree.unavailable && isWorkspaceTrusted && remoteName"
+      },
+      {
+        "view": "gitTree.view",
+        "contents": "The built-in Git extension is disabled. Enable it to see the tree.",
+        "when": "gitTree.unavailable && isWorkspaceTrusted && !remoteName"
+      }
+    ],
     "views": {
       "gitTree": [
         {
@@ -535,47 +559,47 @@
       "view/title": [
         {
           "command": "gitTree.onlyChanges",
-          "when": "view == gitTree.view && !gitTree.onlyChanges",
+          "when": "view == gitTree.view && !gitTree.unavailable && !gitTree.onlyChanges",
           "group": "navigation@1"
         },
         {
           "command": "gitTree.allFiles",
-          "when": "view == gitTree.view && gitTree.onlyChanges",
+          "when": "view == gitTree.view && !gitTree.unavailable && gitTree.onlyChanges",
           "group": "navigation@1"
         },
         {
           "command": "gitTree.openAllChanges",
-          "when": "view == gitTree.view",
+          "when": "view == gitTree.view && !gitTree.unavailable",
           "group": "navigation@2"
         },
         {
           "command": "gitTree.expandChanges",
-          "when": "view == gitTree.view",
+          "when": "view == gitTree.view && !gitTree.unavailable",
           "group": "navigation@3"
         },
         {
           "command": "gitTree.collapseAll",
-          "when": "view == gitTree.view",
+          "when": "view == gitTree.view && !gitTree.unavailable",
           "group": "navigation@4"
         },
         {
           "command": "gitTree.revealActive",
-          "when": "view == gitTree.view",
+          "when": "view == gitTree.view && !gitTree.unavailable",
           "group": "navigation@5"
         },
         {
           "command": "gitTree.refresh",
-          "when": "view == gitTree.view",
+          "when": "view == gitTree.view && !gitTree.unavailable",
           "group": "navigation@6"
         },
         {
           "command": "gitTree.updateEditor",
-          "when": "view == gitTree.view && gitTree.editorUpdate",
+          "when": "view == gitTree.view && !gitTree.unavailable && gitTree.editorUpdate",
           "group": "navigation@0"
         },
         {
           "command": "gitTree.reloadWindow",
-          "when": "view == gitTree.view && gitTree.reloadNeeded",
+          "when": "view == gitTree.view && !gitTree.unavailable && gitTree.reloadNeeded",
           "group": "navigation@0"
         }
       ],
@@ -878,8 +902,5 @@
         "icon": "$(chevron-down)"
       }
     ]
-  },
-  "extensionDependencies": [
-    "vscode.git"
-  ]
+  }
 }
