@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Fixed: views dragged into the Git Tree tab (Search, the Source Control graph, ...) no longer go back to their default place in every window after one window opens without the extension, such as a remote where it is not installed or a folder in Restricted Mode. The tab now exists in those windows too, and says why the tree is empty.
+
 ## 0.9.0
 
 - Committing without a message generates one and commits with it, in one click (also Commit & Push, Commit & Sync and Enter in the empty message box). If no message can be generated, nothing is committed. Without Copilot the message box opens, no longer `COMMIT_EDITMSG`.
