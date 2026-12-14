@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Committing without a message generates one and commits with it, in one click (also Commit & Push, Commit & Sync and Enter in the empty message box). If no message can be generated, nothing is committed. Without Copilot the message box opens, no longer `COMMIT_EDITMSG`.
+- In remote windows, **Download...** replaces Reveal in File Explorer, as in the Explorer. It works on files and folders.
+- Removed Reveal in Explorer View.
+
 ## 0.8.1
 
 - Fixed: the tree, the badge and Source Control now update within about 5 seconds while the window is unfocused, for example when an agent or a terminal commits, pushes or edits files. The refresh was there before but never ran.
