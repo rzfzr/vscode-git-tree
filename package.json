@@ -255,13 +255,13 @@
         "category": "Git Tree"
       },
       {
-        "command": "gitTree.revealInExplorer",
-        "title": "Reveal in Explorer View",
+        "command": "gitTree.revealInOS",
+        "title": "Reveal in File Explorer",
         "category": "Git Tree"
       },
       {
-        "command": "gitTree.revealInOS",
-        "title": "Reveal in File Explorer",
+        "command": "gitTree.download",
+        "title": "Download...",
         "category": "Git Tree"
       },
       {
@@ -444,11 +444,11 @@
           "when": "false"
         },
         {
-          "command": "gitTree.revealInExplorer",
+          "command": "gitTree.revealInOS",
           "when": "false"
         },
         {
-          "command": "gitTree.revealInOS",
+          "command": "gitTree.download",
           "when": "false"
         },
         {
@@ -731,14 +731,14 @@
           "group": "3_new@2"
         },
         {
-          "command": "gitTree.revealInExplorer",
-          "when": "view == gitTree.view && viewItem =~ /\\bexists\\b/",
+          "command": "gitTree.revealInOS",
+          "when": "view == gitTree.view && viewItem =~ /\\bexists\\b/ && !remoteName && !isWeb",
           "group": "4_reveal@1"
         },
         {
-          "command": "gitTree.revealInOS",
-          "when": "view == gitTree.view && viewItem =~ /\\bexists\\b/",
-          "group": "4_reveal@2"
+          "command": "gitTree.download",
+          "when": "view == gitTree.view && viewItem =~ /\\bexists\\b/ && remoteName && !isWeb",
+          "group": "4_reveal@1"
         },
         {
           "command": "gitTree.copyPath",

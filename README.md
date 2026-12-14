@@ -14,10 +14,10 @@ Each repo has its own commit row. Click it to write the message:
 - **Click a file to open it.** A changed file's last hover button, a **D** badge next to git's letter, opens its diff the way Source Control does: Index ↔ Working Tree while it has unstaged changes, else HEAD ↔ Index.
 - **Hover buttons** to open changes, stage, unstage and discard, on files, folders and whole repos.
 - **Repo rows** show the branch, ahead/behind and change count, with a menu for pull, push, fetch, sync, branches, stash and tags.
-- **Commit row** in each repo: write the message (shared with Source Control), generate it with Copilot, commit, amend, push or sync.
+- **Commit row** in each repo: write the message (shared with Source Control), generate it with Copilot, commit, amend, push or sync. Committing without a message generates one and commits with it.
 - **Title bar buttons**: show only changes, open all changes, expand changes, collapse all, reveal the active file, refresh.
 - **Live activity**: files written by something other than VS Code, such as a coding agent, show a spinner. Git status keeps refreshing while the window is unfocused.
-- **Drag and drop** as in the Explorer.
+- **Drag and drop** as in the Explorer, and **Download...** in remote windows.
 
 ## Install
 

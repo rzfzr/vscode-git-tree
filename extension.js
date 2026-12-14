@@ -10,7 +10,8 @@
 //     (Source Control's commit box): the message (the repo's own Source Control input, so the same text in
 //     both places) with hover buttons ✨ generate (Copilot's command), ✓ commit and ⌄ (Amend, & Push,
 //     & Sync); clicking it edits the message in VS Code's input box at the top (Enter commits, Esc keeps
-//     a draft; one line, so a message's line breaks show as ¶). Commits run git's own commands, so smart
+//     a draft; one line, so a message's line breaks show as ¶). Committing without a message generates
+//     one first, then commits, in one go. Commits run git's own commands, so smart
 //     commit, hooks and branch protection behave as in Source Control. With nothing to commit the row
 //     becomes Sync Changes (↓/↑) or Publish Branch;
 //   - deleted files still listed (they no longer exist on disk), so they can be diffed or restored;
@@ -18,7 +19,8 @@
 //     its diff as Source Control does (gitTree.openChangesOnClick makes the click itself open the diff);
 //   - drag and drop as in the Explorer (see "drag and drop"): files from the computer are copied (uploaded
 //     on Remote-SSH) into the folder under the pointer, which is highlighted and expands when held; rows
-//     move to another folder; rows dropped on the editor open.
+//     move to another folder; rows dropped on the editor open;
+//   - Reveal in File Explorer in a local window, Download... in a remote one, as in the Explorer.
 // The view's title bar has: "only changes" (just the changed files and the folders above them), open all
 // changes, expand every folder with changes, collapse all, reveal the active file, refresh, and only when
 // needed Update (a newer VS Code is offered) and Reload (an extension changed on disk), see "notice line".
@@ -241,7 +243,8 @@ function commitNode(repo) {
   n.repo = repo;
   return n;
 }
-const generating = new Set(); // root keys
+const generating = new Map(); // root key -> promise of the message being generated
+const committing = new Set(); // root keys waiting for a generated message to commit with
 let canGenerate = false;
 const oneLine = (msg) => msg.replace(/\r?\n/g, ' ¶ ');
 const fromLine = (v) => v.replace(/ ?¶ ?/g, '\n');
@@ -260,7 +263,7 @@ function commitRow(n) {
     item = new vscode.TreeItem(busy ? 'Generating commit message…' : oneLine(msg), vscode.TreeItemCollapsibleState.None);
     item.description = msg || busy ? what : `Message (commit on "${branch}") · ${what}`;
     item.iconPath = new vscode.ThemeIcon(busy ? 'loading~spin' : msg ? 'git-commit' : 'edit');
-    item.tooltip = `${msg || 'No message yet.'}\n\nClick to edit (Enter commits ${st.staged ? plural(st.staged, 'staged file') : `all ${plural(st.changed, 'change')}, nothing is staged`}).`;
+    item.tooltip = `${msg || (canGenerate ? 'No message yet: committing generates one.' : 'No message yet.')}\n\nClick to edit (Enter commits ${st.staged ? plural(st.staged, 'staged file') : `all ${plural(st.changed, 'change')}, nothing is staged`}).`;
     item.command = { command: 'gitTree.editMessage', title: 'Edit Commit Message', arguments: [n] };
     item.contextValue = ['commitRow', 'canCommit', canGenerate && !busy && 'canGenerate'].filter(Boolean).join(' ');
   } else if (h.name && !h.upstream) {
@@ -502,7 +505,7 @@ const commands = {
     const box = vscode.window.createInputBox();
     const btn = (icon, tooltip, action) => ({ iconPath: new vscode.ThemeIcon(icon), tooltip, action });
     box.title = `Commit ${name(repo.rootUri)} (${branch})`;
-    box.placeholder = `Message (Enter to commit on "${branch}")`;
+    box.placeholder = `Message (Enter to commit on "${branch}"${canGenerate ? ', empty to generate it' : ''})`;
     box.prompt = st
       ? `Enter commits ${st.staged ? plural(st.staged, 'staged file') : `all ${plural(st.changed, 'change')} (nothing is staged)`}. Esc keeps the message as a draft.`
       : 'Nothing to commit. Esc keeps the message as a draft.';
@@ -513,7 +516,7 @@ const commands = {
       btn('sync', 'Commit & Sync', 'sync'),
     ];
     const run = async (action) => {
-      if (!box.value.trim()) { box.validationMessage = 'Enter a commit message'; return; }
+      if (!box.value.trim() && !canGenerate) { box.validationMessage = 'Enter a commit message'; return; }
       box.hide();
       await commitRepo(repo, action);
     };
@@ -559,27 +562,87 @@ const commands = {
     if (ok !== 'Delete') return;
     for (const t of targets) await vscode.workspace.fs.delete(t.uri, { recursive: true, useTrash: true });
   },
-  revealInExplorer(n) { if (n) vscode.commands.executeCommand('revealInExplorer', n.uri); },
   revealInOS(n) { if (n) vscode.commands.executeCommand('revealFileInOS', n.uri); },
+  async download(n, ns) { for (const t of targetsOf(n, ns).filter((x) => !x.phantom)) if (!(await download(t))) return; },
   copyPath(n, ns) { vscode.env.clipboard.writeText(targetsOf(n, ns).map((t) => t.uri.fsPath).join('\n')); },
   copyRelativePath(n, ns) { vscode.env.clipboard.writeText(targetsOf(n, ns).map((t) => vscode.workspace.asRelativePath(t.uri, false)).join('\n')); },
 };
 
 // git's own commit commands, given the repo: they read the repo's Source Control input (our message),
-// prompt for one when it is empty, apply smart commit, hooks and branch protection, then push or sync.
+// apply smart commit, hooks and branch protection, then push or sync. With an empty input git would open
+// COMMIT_EDITMSG, so the message is generated first, or asked for in our input box when it can't be.
+// Amend is left to git: there an empty input means the last commit's message.
 async function commitRepo(repo, action) {
+  if (action !== 'amend' && !(repo.inputBox.value || '').trim() && index.dirs.has(key(repo.rootUri.fsPath))) {
+    if (!canGenerate) return commands.editMessage({ uri: repo.rootUri });
+    if (!(await generateToCommit(repo))) return;
+  }
   if (action === 'amend') await vscode.commands.executeCommand('git.commitAmend', repo.rootUri);
   else await vscode.commands.executeCommand('git.commit', repo.rootUri, action === 'push' ? 'git.push' : action === 'sync' ? 'git.sync' : null);
   refreshRow(repo);
 }
 
 // Copilot's "Generate Commit Message" (the ✨ of Source Control's input box); it writes into the repo's input.
+// Asked again while it runs, it waits for the same message.
 async function generate(repo) {
   const k = key(repo.rootUri.fsPath);
-  if (generating.has(k)) return;
-  generating.add(k);
+  if (generating.has(k)) return generating.get(k);
+  const run = vscode.commands.executeCommand(GENERATE, repo.rootUri);
+  generating.set(k, run);
   refreshRow(repo);
-  try { await vscode.commands.executeCommand(GENERATE, repo.rootUri); } finally { generating.delete(k); refreshRow(repo); }
+  try { await run; } finally { generating.delete(k); refreshRow(repo); }
+}
+
+// True when there is a message to commit with. A second click on commit while it generates does nothing.
+async function generateToCommit(repo) {
+  const k = key(repo.rootUri.fsPath);
+  if (committing.has(k)) return false;
+  committing.add(k);
+  let why = '';
+  try { await generate(repo); } catch (err) { why = ` (${(err && err.message) || err})`; } finally { committing.delete(k); }
+  if ((repo.inputBox.value || '').trim()) return true;
+  vscode.window.showWarningMessage(`Nothing was committed in ${name(repo.rootUri)}: no commit message was generated${why}.`, 'Write Message')
+    .then((b) => { if (b) commands.editMessage({ uri: repo.rootUri }); });
+  return false;
+}
+
+// ---------- download ----------
+// The Explorer's "Download..." of a remote window: a save dialog on the computer, then a copy to it. The
+// Explorer's own command only takes the Explorer's selection. From a remote extension host the computer's
+// disk is the scheme vscode-local (VS Code turns it into the window's file:), and a save dialog that
+// starts there is the system's own. Starts in the folder of the last download, else the user's Downloads.
+const LAST_DOWNLOAD = 'gitTree.downloadFolder';
+let memory; // the extension's globalState, kept on the computer, so shared by every remote
+const onComputer = (p) => vscode.Uri.from({ scheme: 'vscode-local', path: p });
+
+async function downloadsFolder() {
+  const last = memory.get(LAST_DOWNLOAD);
+  if (last) return onComputer(last);
+  // Nothing tells a remote extension the computer's home folder: take the Downloads used last.
+  let best;
+  for (const users of ['/c:/Users', '/Users', '/home']) {
+    const dirs = await vscode.workspace.fs.readDirectory(onComputer(users)).then((l) => l, () => []);
+    for (const [user] of dirs) {
+      const uri = onComputer(`${users}/${user}/Downloads`);
+      const st = await vscode.workspace.fs.stat(uri).then((s) => s, () => null);
+      if (st && (!best || st.mtime > best.mtime)) best = { uri, mtime: st.mtime };
+    }
+    if (best) return best.uri;
+  }
+  return onComputer('/');
+}
+
+// False when the user cancels the dialog.
+async function download(t) {
+  const to = await vscode.window.showSaveDialog({
+    title: `Download ${name(t.uri)}`, saveLabel: 'Download', defaultUri: vscode.Uri.joinPath(await downloadsFolder(), name(t.uri)),
+  });
+  if (!to) return false;
+  memory.update(LAST_DOWNLOAD, path.posix.dirname(to.path));
+  // The dialog has confirmed replacing a file. A folder is never replaced: the copy would delete it first.
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Downloading ${name(t.uri)}` },
+    () => vscode.workspace.fs.copy(t.uri, to, { overwrite: !t.isDir }));
+  return true;
 }
 
 const lastMessage = new Map(); // root key -> input value shown, to notice edits made in Source Control
@@ -891,6 +954,7 @@ async function activate(context) {
   if (!gitExt) return;
   git = (gitExt.isActive ? gitExt.exports : await gitExt.activate()).getAPI(1);
 
+  memory = context.globalState;
   view = vscode.window.createTreeView('gitTree.view', { treeDataProvider: provider, canSelectMany: true, dragAndDropController: dragAndDrop });
   context.subscriptions.push(view, changeEmitter);
   // ✨ shows when an installed extension contributes Copilot's command. Not getCommands(): Copilot registers
