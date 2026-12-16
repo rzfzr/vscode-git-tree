@@ -389,6 +389,27 @@ const provider = {
 
 // ---------- commands ----------
 let view;
+
+// The file of the active editor tab, as the Explorer's autoReveal sees it: text editors, diffs (their right
+// side, a git: side mapped to its file), images and other custom editors, notebooks. Only files of the
+// workspace count.
+function activeFile() {
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const input = tab && tab.input;
+  let uri = input && (input.modified || input.uri);
+  if (!(uri instanceof vscode.Uri)) {
+    const ed = vscode.window.activeTextEditor;
+    uri = ed && ed.document.uri;
+  }
+  if (uri && uri.scheme === 'git') uri = vscode.Uri.file(uri.fsPath);
+  if (!uri || uri.scheme !== 'file' || !vscode.workspace.getWorkspaceFolder(uri)) return undefined;
+  return uri;
+}
+// Selects a file in the tree, expanding the folders above it. A deleted file keeps its phantom row.
+function revealFile(uri, focus) {
+  const e = index.files.get(key(uri.fsPath));
+  return view.reveal(node(uri, false, !!(e && e.deleted)), { select: true, focus });
+}
 const targetsOf = (n, ns) => (ns && ns.length ? ns : n ? [n] : view ? [...view.selection] : []).filter((t) => t.kind !== 'commit');
 function collect(targets) {
   const seen = new Set();
@@ -427,10 +448,9 @@ const commands = {
     await vscode.commands.executeCommand('list.collapseAll');
   },
   async revealActive() {
-    const ed = vscode.window.activeTextEditor;
-    const uri = ed && ed.document.uri;
-    if (!uri || uri.scheme !== 'file' || !vscode.workspace.getWorkspaceFolder(uri)) return vscode.window.showInformationMessage('No file of the workspace is open.');
-    try { await view.reveal(node(uri, false, false), { select: true, focus: true }); } catch {
+    const uri = activeFile();
+    if (!uri) return vscode.window.showInformationMessage('No file of the workspace is open.');
+    try { await revealFile(uri, true); } catch {
       vscode.window.showInformationMessage(`${name(uri)} is not in the tree${onlyChanges ? ' (showing only changes)' : ''}.`);
     }
   },
@@ -1070,6 +1090,20 @@ async function startTree(context, gitExt) {
   }, 5000);
   context.subscriptions.push({ dispose: () => clearInterval(sync) });
 
+  // Select the active editor's file, as the Explorer does: when another editor becomes active while the
+  // tree is visible, and when the tree becomes visible (the editor focused while it was hidden included).
+  // Tab events also fire for saves and dirty marks: a file already revealed isn't revealed again then, so
+  // a row the user selected by hand keeps its selection.
+  let revealed;
+  const autoReveal = (always) => {
+    if (!view.visible || !vscode.workspace.getConfiguration('gitTree').get('autoReveal', true)) return;
+    const uri = activeFile();
+    const k = uri && uri.toString();
+    if (!always && k === revealed) return;
+    revealed = k;
+    if (uri) revealFile(uri, false).then(undefined, () => {});
+  };
+
   const watcher = vscode.workspace.createFileSystemWatcher('**/*');
   context.subscriptions.push(
     git.onDidOpenRepository(open),
@@ -1086,17 +1120,15 @@ async function startTree(context, gitExt) {
       if (e.affectsConfiguration('files.exclude')) excludeCache.clear();
       if (e.affectsConfiguration('files.exclude') || e.affectsConfiguration('gitTree')) refresh();
     }),
-    // Select the active editor's file, as the Explorer does.
-    vscode.window.onDidChangeActiveTextEditor((ed) => {
-      if (!ed || !view.visible || ed.document.uri.scheme !== 'file') return;
-      if (!vscode.workspace.getConfiguration('gitTree').get('autoReveal', true)) return;
-      if (!vscode.workspace.getWorkspaceFolder(ed.document.uri)) return;
-      view.reveal(node(ed.document.uri, false, false), { select: true, focus: false }).then(undefined, () => {});
-    }),
+    vscode.window.onDidChangeActiveTextEditor(() => autoReveal(false)),
+    vscode.window.tabGroups.onDidChangeTabs(() => autoReveal(false)),
+    vscode.window.tabGroups.onDidChangeTabGroups(() => autoReveal(false)),
+    view.onDidChangeVisibility((e) => { if (e.visible) autoReveal(true); }),
     { dispose: () => { clearTimeout(timer); clearTimeout(flushTimer); clearInterval(ticker); listeners.forEach((l) => l.dispose()); } },
   );
   git.repositories.forEach(open);
   setOnlyChanges(context.workspaceState.get('gitTree.onlyChanges', false));
+  autoReveal(true); // the tree was already open at startup
 
   // The notice line (see "notice line"): extensions every minute while focused, the editor every 4 h.
   const checkStale = () => setNotice({ stale: staleExtensions() });
