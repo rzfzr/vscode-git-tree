@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- When the tree becomes visible it selects the active editor's file, expanding the folders above it, as the Explorer does: also a file focused while the tree was hidden.
+- The active file is now also followed for images and other custom editors, notebooks and diffs (their right side), and when switching between split editor groups. Saving or typing no longer re-selects it, so a row selected by hand keeps its selection.
+- **Reveal Active File** works on those editors too.
+
 ## 0.9.1
 
 - Fixed: views dragged into the Git Tree tab (Search, the Source Control graph, ...) no longer go back to their default place in every window after one window opens without the extension, such as a remote where it is not installed or a folder in Restricted Mode. The tab now exists in those windows too, and says why the tree is empty.
