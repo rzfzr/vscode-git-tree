@@ -39,6 +39,7 @@ Every 4 hours the extension asks VS Code's own update server whether a newer VS 
 |---|---|---|
 | `gitTree.openChangesOnClick` | `false` | Clicking a changed file opens its diff, as in Source Control, instead of the file. |
 | `gitTree.autoReveal` | `true` | Select the active editor's file in the tree. |
+| `gitTree.restoreOnStartup` | `true` | VS Code opens the Explorer in every new window. If the Git Tree tab was showing when the folder was last open, it comes back once the extension starts, without taking the focus. |
 | `gitTree.writingSeconds` | `8` | How long a file written outside VS Code keeps its spinner after the last write. `0` turns it off. |
 
 ## License

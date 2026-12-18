@@ -57,6 +57,11 @@
           "default": true,
           "description": "Select the active editor's file in the tree (as explorer.autoReveal)."
         },
+        "gitTree.restoreOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "VS Code opens the Explorer in every new window, whatever tab was showing before (only a window reload keeps it). On: if the Git Tree tab was showing when the folder was last open, it is shown again once the extension starts, without taking the focus."
+        },
         "gitTree.writingSeconds": {
           "type": "number",
           "default": 8,

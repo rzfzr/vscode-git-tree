@@ -1129,6 +1129,7 @@ async function startTree(context, gitExt) {
   git.repositories.forEach(open);
   setOnlyChanges(context.workspaceState.get('gitTree.onlyChanges', false));
   autoReveal(true); // the tree was already open at startup
+  await restoreTab(context);
 
   // The notice line (see "notice line"): extensions every minute while focused, the editor every 4 h.
   const checkStale = () => setNotice({ stale: staleExtensions() });
@@ -1143,6 +1144,20 @@ async function startTree(context, gitExt) {
   );
   checkStale();
   checkUpdate();
+}
+
+// VS Code opens the Explorer in every new window, whatever tab was showing when the folder was last open:
+// only a window reload keeps it (its layout.ts swaps any other saved sidebar container for the default one
+// when the window wasn't reloaded). So the tab remembers, per folder, whether it was showing, and comes back
+// on its own once the extension starts. reveal() shows it without taking the focus, which the
+// workbench.view.extension.gitTree command would take from an editor or terminal already in use.
+const SHOWN = 'gitTree.shown';
+async function restoreTab(context) {
+  context.subscriptions.push(view.onDidChangeVisibility((e) => context.workspaceState.update(SHOWN, e.visible)));
+  if (view.visible) { context.workspaceState.update(SHOWN, true); return; }
+  if (!context.workspaceState.get(SHOWN) || !vscode.workspace.getConfiguration('gitTree').get('restoreOnStartup', true)) return;
+  const [first] = await provider.getChildren();
+  if (first && !view.visible) await view.reveal(first, { select: false, focus: false }).then(undefined, () => {});
 }
 
 function deactivate() {}
