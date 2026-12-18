@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- The Git Tree tab comes back in new windows. VS Code opens every new window on the Explorer, whatever tab was showing before (only a reload keeps it). If Git Tree was showing when the folder was last open, it now shows itself again once the extension starts, without taking the focus. Setting `gitTree.restoreOnStartup`, on by default.
+
 ## 0.10.0
 
 - When the tree becomes visible it selects the active editor's file, expanding the folders above it, as the Explorer does: also a file focused while the tree was hidden.
